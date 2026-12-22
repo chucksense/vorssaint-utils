@@ -420,6 +420,14 @@ final class MicMuteService: ObservableObject {
         hotkey.unregister()
     }
 
+    /// The push modes own the mute, and their key stops working with the app.
+    /// A mute made in toggle mode was the user's own and outlives a quit.
+    func restoreBeforeTermination() {
+        guard hotkeyMode != .toggle else { return }
+        suspend()
+        unmuteForTeardown()
+    }
+
     func toggle() {
         let muted = inputVolumeLock.withLock { inputVolumeBlocked }
         setMuted(!muted || Self.releasePending)

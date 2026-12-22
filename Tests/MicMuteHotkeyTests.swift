@@ -165,6 +165,32 @@ extension MixerInputVolumeContract {
             suite.expect(MicMuteHoldInterruption.active == nil, "\(interrupt): nothing is watched after the hold")
         }
 
+        // Quitting. The unmute cannot wait for a queue the app will not drain.
+        for (mode, held) in [(MicMuteHotkeyMode.pushToTalk, false), (.pushToTalk, true), (.pushToMute, true)] {
+            service = start(mode)
+            if held { press(service) }
+            service.restoreBeforeTermination()
+            suite.expect(isOpen(service), "\(mode.rawValue), held \(held): quitting leaves the microphone open at its own level")
+            DispatchQueue.drain()
+            suite.expect(isOpen(service), "\(mode.rawValue), held \(held): nothing mutes it again on the way out")
+        }
+        service = start(.pushToTalk)
+        service.hotkey.onPress?()
+        service.hotkey.onRelease?()
+        service.restoreBeforeTermination()
+        DispatchQueue.drain()
+        suite.expect(isOpen(service), "quitting overrides a mute that is still being applied")
+        let relaunched = MicMuteService(uptime: { now })
+        MicMuteService.shared = relaunched
+        relaunched.syncWithPreferences()
+        DispatchQueue.drain()
+        suite.expect(isMuted(relaunched), "push to talk mutes again at the next launch")
+        service = start(.toggle)
+        press(service)
+        service.restoreBeforeTermination()
+        DispatchQueue.drain()
+        suite.expect(isMuted(service), "a mute made in toggle mode outlives a quit")
+
         // Settings.
         service = start(.toggle)
         UserDefaults.standard.set("pushToTalk", forKey: DefaultsKey.micMuteHotkeyMode)
