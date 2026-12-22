@@ -22,6 +22,7 @@ Setting: **Shortcut behavior** (`micMuteHotkeyMode`), shown only while the Mic M
 - Launch and Settings changes are silent: no HUD and no sound, except warnings.
 - If the shortcut cannot be registered (another app owns it), the service behaves as Toggle. Push to talk must not mute a microphone that no key can reopen.
 - Leaving a push mode for Toggle, or turning the shortcut off, keeps the current mute state. The buttons still work.
+- Quitting in either push mode unmutes the microphone before the app exits, since no key could reopen it afterwards. Quitting mid-call therefore leaves the user live. A mute made in Toggle still outlives a quit. A crash or force quit cannot run this, so the microphone stays muted until the next launch.
 
 ### Double-tap
 
@@ -104,7 +105,6 @@ Already checked on Linux: the production service, compiled against stand-in audi
 
 ## Open questions
 
-- Quitting the app in Push to talk leaves the microphone muted, as Toggle does today. Decide whether push modes should restore it on quit.
 - A device whose mute can never be confirmed (some virtual inputs) shows the warning after every hold in Push to talk. See whether that happens on real hardware before changing it.
 
 - The two timing constants: settle by feel.
