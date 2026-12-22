@@ -92,6 +92,7 @@ struct MetricsTests {
                 MixerLimiterIdleTests.run(suite)
                 MixerFeatureTests.run(suite)
             }),
+            ("mic-shortcut", { MicMuteHotkeyTests.run(suite) }),
             ("audio-priority", { AudioPriorityTests.run(suite) }),
             ("shelf", { ShelfFeatureTests.run(suite) }),
             ("overlays", { OverlayPanelTests.run(suite) }),

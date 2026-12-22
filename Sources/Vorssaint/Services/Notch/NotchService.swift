@@ -2669,13 +2669,13 @@ final class NotchService: ObservableObject {
     /// on one side of the camera, what happened on the other. False leaves
     /// the confirmation to its own panel.
     @discardableResult
-    func showMicrophone(muted: Bool) -> Bool {
+    func showMicrophone(muted: Bool, detail: String? = nil) -> Bool {
         // Only the closed island draws this notice. While it is open or busy
         // the floating confirmation keeps the job.
         guard noticeCanPresent else { return false }
         let text = L10n.shared.s
         return show(NotchNotice(event: .microphone, title: "",
-                                detail: muted ? text.micMutedHUD : text.micUnmutedHUD,
+                                detail: detail ?? (muted ? text.micMutedHUD : text.micUnmutedHUD),
                                 symbol: muted ? "mic.slash.fill" : "mic.fill", mascot: muted ? .hush : .perk))
     }
 

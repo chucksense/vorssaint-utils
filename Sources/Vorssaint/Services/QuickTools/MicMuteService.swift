@@ -48,6 +48,11 @@ final class MicMuteService: ObservableObject {
     }
 
     private let hotkey = QuickToolHotkey(id: 12)
+    /// The mode in force. It follows the setting only while the shortcut is
+    /// registered: a push mode without its key could never reopen the mic.
+    private var hotkeyMode = MicMuteHotkeyMode.toggle
+    private var gesture = MicMuteHotkeyGesture()
+    private var holdInterruption: MicMuteHoldInterruption?
     private var installedListeners: [AudioObjectPropertySelector: ListenerLifetime] = [:]
     private var wantsSystemListeners = false
     private var systemListenerRetry: DispatchWorkItem?
@@ -210,7 +215,83 @@ final class MicMuteService: ObservableObject {
         if !wantsMute, Self.needsManualCheck {
             warning = .manualRestore
         }
-        hotkey.onPress = { [weak self] in self?.toggle() }
+        hotkey.onPress = { [weak self] in
+            guard let self else { return }
+            self.perform(self.gesture.press(at: self.uptime(), mode: self.hotkeyMode))
+        }
+        hotkey.onRelease = { [weak self] in
+            guard let self else { return }
+            self.perform(self.gesture.release(at: self.uptime(), mode: self.hotkeyMode))
+        }
+        hotkey.onUnregister = { [weak self] in self?.cancelHold() }
+    }
+
+    // MARK: - Shortcut modes
+
+    /// How a finished request reports itself. Warnings show in every case.
+    private enum Feedback {
+        /// The HUD or island, and the sound.
+        case notice
+        /// Only the sound: a notice on every hold would never stop flashing.
+        case hold
+        /// The mode is announced on the press; its sound waits for the result.
+        case modeSwitch
+        /// Launch and Settings changes.
+        case silent
+    }
+
+    private static var storedHotkeyMode: MicMuteHotkeyMode {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: DefaultsKey.micMuteShortcutEnabled) else { return .toggle }
+        return defaults.string(forKey: DefaultsKey.micMuteHotkeyMode).flatMap(MicMuteHotkeyMode.init) ?? .toggle
+    }
+
+    /// A call app reopening the mic would undo the state a push mode rests in.
+    private static var followsCallApps: Bool {
+        UserDefaults.standard.bool(forKey: DefaultsKey.micMuteFollowCallApps) && storedHotkeyMode == .toggle
+    }
+
+    private func perform(_ action: MicMuteHotkeyGesture.Action?) {
+        // Only a held key needs to know about the screen locking under it.
+        if !gesture.isHeld {
+            holdInterruption = nil
+        } else if holdInterruption == nil {
+            holdInterruption = MicMuteHoldInterruption { [weak self] in self?.cancelHold() }
+        }
+        switch action {
+        case nil: break
+        case .toggle: toggle()
+        case .setMuted(let muted): request(muted: muted, feedback: .hold)
+        case .switchMode(let mode):
+            hotkeyMode = mode
+            UserDefaults.standard.set(mode.rawValue, forKey: DefaultsKey.micMuteHotkeyMode)
+            let muted = mode.restsMuted == true
+            let name = muted ? L10n.shared.s.micModePushToTalk : L10n.shared.s.micModePushToMute
+            if !NotchService.shared.showMicrophone(muted: muted, detail: name) {
+                QuickToolHUD.show(icon: muted ? "mic.slash.fill" : "mic.fill", message: name)
+            }
+            request(muted: muted, feedback: .modeSwitch)
+        }
+    }
+
+    private func cancelHold() {
+        perform(gesture.cancel(mode: hotkeyMode))
+    }
+
+    private func request(muted: Bool, feedback: Feedback) {
+        apply(muted: muted, announce: true, newMuteRequest: muted, feedback: feedback)
+    }
+
+    /// Puts a newly selected mode in its rest state. Returns whether that
+    /// needed a request, which then covers the caller's own sweep.
+    private func engage(_ mode: MicMuteHotkeyMode) -> Bool {
+        guard mode != hotkeyMode else { return false }
+        hotkeyMode = mode
+        gesture = MicMuteHotkeyGesture()
+        holdInterruption = nil
+        guard let muted = mode.restsMuted, muted != (wantsMute && !Self.releasePending) else { return false }
+        request(muted: muted, feedback: .silent)
+        return true
     }
 
     /// The smallest possible answer to a change: the system decides which
@@ -296,8 +377,10 @@ final class MicMuteService: ObservableObject {
                 warning = .muteUnconfirmed
                 isMuted = true
             }
-            reapplyIfNeeded()
+            let mode = shortcutRegistrationFailed ? .toggle : Self.storedHotkeyMode
+            if !engage(mode) { reapplyIfNeeded() }
         } else {
+            _ = engage(.toggle)
             // Switching the feature off must not strand a muted microphone
             // with no control left to unmute it.
             if wantsMute { apply(muted: false, announce: false) }
@@ -331,6 +414,9 @@ final class MicMuteService: ObservableObject {
     }
 
     func suspend() {
+        // The app is going away: a held key must not mute the mic again.
+        gesture = MicMuteHotkeyGesture()
+        holdInterruption = nil
         hotkey.unregister()
     }
 
@@ -340,7 +426,7 @@ final class MicMuteService: ObservableObject {
     }
 
     func setMuted(_ muted: Bool) {
-        apply(muted: muted, announce: true, newMuteRequest: muted)
+        request(muted: muted, feedback: .notice)
     }
 
     /// The user checked the input manually. This acknowledgement
@@ -699,7 +785,8 @@ final class MicMuteService: ObservableObject {
     /// Hands the sweep to the audio queue and keeps the published state, the
     /// wanted state and the HUD on the main thread, where they belong.
     private func apply(muted requestedMute: Bool, announce: Bool, followingCallApps: Bool = false,
-                       newMuteRequest: Bool = false, discovery: ReleaseDiscovery? = nil) {
+                       newMuteRequest: Bool = false, feedback: Feedback = .notice,
+                       discovery: ReleaseDiscovery? = nil) {
         let manualRelease = announce && !requestedMute && wantsMute && !Self.releasePending
         applyInFlight = true
         reapplyPending = false
@@ -766,7 +853,7 @@ final class MicMuteService: ObservableObject {
                 outcome.checkNewInputs = outcome.checkNewInputs || checked.checkNewInputs
             }
             DispatchQueue.main.async { [outcome] in
-                self.finish(outcome, muted: effectiveMute, announce: announce,
+                self.finish(outcome, muted: effectiveMute, announce: announce, feedback: feedback,
                             generation: generation, audioGeneration: connection)
             }
         }
@@ -835,7 +922,7 @@ final class MicMuteService: ObservableObject {
                     && owners?.contains(device.uid) == true && savedControls?[device.uid]?.isEmpty == false
             }
         }
-        let trackControls = requestedMute && defaults.bool(forKey: DefaultsKey.micMuteFollowCallApps)
+        let trackControls = requestedMute && Self.followsCallApps
             && canFollowCallApps(in: audioGeneration)
         var initialClaims = mutedDevices ?? []
         var recoveredControls: [String: [String: Double]] = [:]
@@ -1116,7 +1203,7 @@ final class MicMuteService: ObservableObject {
                     evidence.merge(opened) { delivered, _ in delivered }
                     continue
                 }
-                follow = !opened.isEmpty && defaults.bool(forKey: DefaultsKey.micMuteFollowCallApps)
+                follow = !opened.isEmpty && Self.followsCallApps
                     && inputVolumeLock.withLock { sweepRequest == request }
                     && canFollowCallApps(in: audioGeneration, revision: revision)
                 if follow { callOpenings = Set(opened.keys) }
@@ -1421,8 +1508,8 @@ final class MicMuteService: ObservableObject {
     }
 
     /// Main thread. Publishes one sweep.
-    private func finish(_ outcome: MuteOutcome, muted: Bool, announce: Bool, generation: Int,
-                        audioGeneration: UInt64) {
+    private func finish(_ outcome: MuteOutcome, muted: Bool, announce: Bool, feedback: Feedback,
+                        generation: Int, audioGeneration: UInt64) {
         guard generation == applyGeneration else { return }
         if muted && Self.releasePending {
             apply(muted: false, announce: announce)
@@ -1515,9 +1602,17 @@ final class MicMuteService: ObservableObject {
         if failure || warning != nil {
             let notice: Warning = muted ? .muteUnconfirmed : (manualNotice ?? .restoreUnconfirmed)
             notice.showHUD()
+            if muted { MicMuteSound.play(.unconfirmed) }
             return
         }
-        guard outcome.applied else { return }
+        // The mode changed even when no input needed to.
+        guard outcome.applied || feedback == .modeSwitch else { return }
+        switch feedback {
+        case .silent: return
+        case .modeSwitch: MicMuteSound.play(.modeSwitch)
+        case .notice, .hold: MicMuteSound.play(muted ? .mute : .unmute)
+        }
+        guard feedback == .notice else { return }
         // With Dynamic Island on, the switch reports there like the volume,
         // and the companion hushes or perks up, in its notice or where it is.
         let shownInIsland = NotchService.shared.showMicrophone(muted: muted)

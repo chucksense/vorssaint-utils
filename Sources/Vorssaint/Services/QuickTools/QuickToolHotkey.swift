@@ -18,6 +18,10 @@ final class QuickToolHotkey {
     /// hears about this hotkey coming and going.
     private var claimedKey: String?
     var onPress: (() -> Void)?
+    var onRelease: (() -> Void)?
+    /// The key is no longer ours, so a press still held will never report
+    /// its release.
+    var onUnregister: (() -> Void)?
     var isRegistered: Bool { hotKeyRef != nil }
 
     init(id: UInt32) {
@@ -55,6 +59,7 @@ final class QuickToolHotkey {
     }
 
     func unregister() {
+        let wasRegistered = hotKeyRef != nil
         if let hotKeyRef {
             UnregisterEventHotKey(hotKeyRef)
         }
@@ -65,6 +70,7 @@ final class QuickToolHotkey {
         hotKeyRef = nil
         registeredShortcut = nil
         Self.instances.removeValue(forKey: hotKeyID)
+        if wasRegistered { onUnregister?() }
     }
 
     /// Releases every quick tool key at once, for the moment a shortcut field
@@ -76,8 +82,10 @@ final class QuickToolHotkey {
 
     private static func installSharedHandlerIfNeeded() {
         guard sharedHandler == nil else { return }
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
-                                 eventKind: UInt32(kEventHotKeyPressed))
+        var specs = [
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))
+        ]
         InstallEventHandler(GetEventDispatcherTarget(), { _, event, _ -> OSStatus in
             var id = EventHotKeyID()
             if let event {
@@ -88,8 +96,9 @@ final class QuickToolHotkey {
             guard id.signature == 0x5655_5154,
                   let instance = QuickToolHotkey.instances[id.id]
             else { return OSStatus(eventNotHandledErr) }
-            DispatchQueue.main.async { instance.onPress?() }
+            let released = event.map(GetEventKind) == UInt32(kEventHotKeyReleased)
+            DispatchQueue.main.async { released ? instance.onRelease?() : instance.onPress?() }
             return noErr
-        }, 1, &spec, nil, &sharedHandler)
+        }, specs.count, &specs, nil, &sharedHandler)
     }
 }

@@ -42,11 +42,12 @@ enum ShortcutClearingTests {
     @discardableResult
     static func InstallEventHandler(_ target: Int,
                                    _ handler: @escaping (Int?, Int?, UnsafeMutableRawPointer?) -> OSStatus,
-                                   _ count: Int, _ spec: inout EventTypeSpec,
+                                   _ count: Int, _ specs: UnsafePointer<EventTypeSpec>,
                                    _ data: UnsafeMutableRawPointer?, _ ref: inout EventHandlerRef?) -> OSStatus {
         ref = 1
         return noErr
     }
+    static func GetEventKind(_ event: Int) -> UInt32 { UInt32(kEventHotKeyPressed) }
     @discardableResult
     static func GetEventParameter(_ event: Int, _ name: EventParamName, _ type: EventParamType,
                                  _ actualType: UnsafeMutablePointer<EventParamType>?, _ size: Int,

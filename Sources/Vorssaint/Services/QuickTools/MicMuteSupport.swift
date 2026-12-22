@@ -3,6 +3,75 @@
 
 import Foundation
 
+/// What the Mic Mute shortcut does while it is pressed.
+enum MicMuteHotkeyMode: String, CaseIterable {
+    case toggle, pushToTalk, pushToMute
+
+    /// The state the mic returns to when the shortcut is let go. Toggle has none.
+    var restsMuted: Bool? {
+        switch self {
+        case .toggle: return nil
+        case .pushToTalk: return true
+        case .pushToMute: return false
+        }
+    }
+}
+
+/// Turns presses and releases of the shortcut into mute requests. A press
+/// always acts at once: waiting to see whether a second one follows would
+/// clip the first word of every push to talk.
+struct MicMuteHotkeyGesture {
+    enum Action: Equatable {
+        case toggle
+        case setMuted(Bool)
+        case switchMode(MicMuteHotkeyMode)
+    }
+
+    /// Longest first press that can still begin a double press.
+    static let tapLimit: TimeInterval = 0.25
+    /// Longest time between the starts of the two presses.
+    static let doublePressWindow: TimeInterval = 0.35
+
+    private(set) var isHeld = false
+    private var pressedAt: TimeInterval = 0
+    private var firstTapAt: TimeInterval?
+    /// The second press of a pair switched modes, so its release does nothing.
+    private var switchedMode = false
+
+    mutating func press(at now: TimeInterval, mode: MicMuteHotkeyMode) -> Action? {
+        guard let restsMuted = mode.restsMuted else { return .toggle }
+        // Key repeat reports more presses without a release between them.
+        guard !isHeld else { return nil }
+        isHeld = true
+        pressedAt = now
+        let firstTap = firstTapAt
+        firstTapAt = nil
+        if let firstTap, now - firstTap <= Self.doublePressWindow {
+            switchedMode = true
+            return .switchMode(restsMuted ? .pushToMute : .pushToTalk)
+        }
+        return .setMuted(!restsMuted)
+    }
+
+    mutating func release(at now: TimeInterval, mode: MicMuteHotkeyMode) -> Action? {
+        guard isHeld else { return nil }
+        let isTap = !switchedMode && now - pressedAt <= Self.tapLimit
+        let action = cancel(mode: mode)
+        if isTap { firstTapAt = pressedAt }
+        return action
+    }
+
+    /// Ends a hold whose release may never arrive.
+    mutating func cancel(mode: MicMuteHotkeyMode) -> Action? {
+        let restores = isHeld && !switchedMode
+        isHeld = false
+        switchedMode = false
+        firstTapAt = nil
+        guard restores, let restsMuted = mode.restsMuted else { return nil }
+        return .setMuted(restsMuted)
+    }
+}
+
 /// The decisions behind a global microphone mute, kept apart from the audio
 /// calls so they can be pinned down by tests: which devices the mute has to
 /// reach, which ones it must never touch, and how a device gets its level back.

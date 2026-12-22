@@ -17,6 +17,8 @@ struct QuickToolsSettings: View {
     @AppStorage(DefaultsKey.quickLauncherShortcutEnabled) private var launcherShortcutEnabled = true
     @AppStorage(DefaultsKey.micMuteShortcutEnabled) private var micShortcutEnabled = false
     @AppStorage(DefaultsKey.micMuteFollowCallApps) private var micFollowCallApps = false
+    @AppStorage(DefaultsKey.micMuteHotkeyMode) private var micHotkeyMode = MicMuteHotkeyMode.toggle.rawValue
+    @AppStorage(DefaultsKey.micMuteSoundFeedback) private var micSoundFeedback = false
     @AppStorage(DefaultsKey.quitAppsShortcutEnabled) private var quitAllShortcutEnabled = false
     @AppStorage(DefaultsKey.quitAppsExceptFrontShortcutEnabled) private var quitOthersShortcutEnabled = false
     @AppStorage(DefaultsKey.cameraPreviewShortcutEnabled) private var cameraShortcutEnabled = false
@@ -166,6 +168,7 @@ struct QuickToolsSettings: View {
                         .onChange(of: micFollowCallApps) { _, _ in
                             micMute.syncWithPreferences()
                         }
+                        .disabled(micShortcutEnabled && micHotkeyMode != MicMuteHotkeyMode.toggle.rawValue)
                     Text(l10n.s.micMuteFollowCallAppsCaption)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -173,6 +176,7 @@ struct QuickToolsSettings: View {
                     Text(l10n.s.micMuteMenuBarCaption)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    Toggle(l10n.s.micSoundFeedbackToggle, isOn: $micSoundFeedback)
                     Toggle(l10n.s.quickToolShortcutToggle, isOn: $micShortcutEnabled)
                         .onChange(of: micShortcutEnabled) { _, _ in
                             MicMuteService.shared.syncWithPreferences()
@@ -185,6 +189,19 @@ struct QuickToolsSettings: View {
                         Text(l10n.s.shortcutUnavailable)
                             .font(.caption)
                             .foregroundStyle(.orange)
+                    }
+                    if micShortcutEnabled {
+                        Picker(l10n.s.micHotkeyModeLabel, selection: $micHotkeyMode) {
+                            Text(l10n.s.micModeToggle).tag(MicMuteHotkeyMode.toggle.rawValue)
+                            Text(l10n.s.micModePushToTalk).tag(MicMuteHotkeyMode.pushToTalk.rawValue)
+                            Text(l10n.s.micModePushToMute).tag(MicMuteHotkeyMode.pushToMute.rawValue)
+                        }
+                        .onChange(of: micHotkeyMode) { _, _ in
+                            MicMuteService.shared.syncWithPreferences()
+                        }
+                        Text(l10n.s.micHotkeyModeCaption)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 } header: {
                     Text(l10n.s.micMuteName)

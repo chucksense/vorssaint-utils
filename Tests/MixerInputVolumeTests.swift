@@ -68,6 +68,7 @@ enum MixerInputVolumeContract {
         static let micMuteSavedVolume = "legacyVolume"
         static let micMuteShortcutEnabled = "shortcutEnabled"
         static let micMuteShortcut = "shortcut"
+        static let micMuteHotkeyMode = "hotkeyMode"
     }
     enum Defaults { static func sanitizedPreferredInputDeviceUID(_ s: String?) -> String? { s } }
     enum UserDefaults {
@@ -95,10 +96,39 @@ enum MixerInputVolumeContract {
         }
     }
     final class QuickToolHotkey {
+        static var refusesRegistration = false
         var onPress: (() -> Void)?
+        var onRelease: (() -> Void)?
+        var onUnregister: (() -> Void)?
+        var isRegistered = false
         init(id: Int) {}
-        func sync(enabled: Bool, shortcut: GlobalShortcut, storageKey: String) -> Bool { true }
-        func unregister() {}
+        func sync(enabled: Bool, shortcut: GlobalShortcut, storageKey: String) -> Bool {
+            guard enabled, !Self.refusesRegistration else {
+                unregister()
+                return !enabled
+            }
+            isRegistered = true
+            return true
+        }
+        func unregister() {
+            guard isRegistered else { return }
+            isRegistered = false
+            onUnregister?()
+        }
+    }
+    enum MicMuteSound {
+        enum Cue { case mute, unmute, modeSwitch, unconfirmed }
+        static var played: [Cue] = []
+        static func play(_ cue: Cue) { played.append(cue) }
+    }
+    final class MicMuteHoldInterruption {
+        static var active: MicMuteHoldInterruption? { latest }
+        private static weak var latest: MicMuteHoldInterruption?
+        let onInterrupt: () -> Void
+        init(onInterrupt: @escaping () -> Void) {
+            self.onInterrupt = onInterrupt
+            Self.latest = self
+        }
     }
     struct GlobalShortcut {
         static let micMuteDefault = GlobalShortcut()
@@ -116,7 +146,7 @@ enum MixerInputVolumeContract {
         static let shared = NotchService()
         var showsMicrophone = false
         var microphone: [Bool] = []
-        func showMicrophone(muted: Bool) -> Bool {
+        func showMicrophone(muted: Bool, detail: String? = nil) -> Bool {
             guard showsMicrophone else { return false }
             microphone.append(muted)
             return true
@@ -136,6 +166,8 @@ enum MixerInputVolumeContract {
             let micUnmutePartialHUD = "unmute partial"
             let micRestoreExhaustedHUD = "adjust microphone in mixer"
             let micManualRestore = "check original microphone"
+            let micModePushToTalk = "push to talk"
+            let micModePushToMute = "push to mute"
         }
     }
     struct Key: Hashable {

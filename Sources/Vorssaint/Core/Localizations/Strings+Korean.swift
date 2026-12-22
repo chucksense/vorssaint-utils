@@ -214,6 +214,12 @@ extension Strings {
         micManualRestore: "마이크 설정을 모두 확인하지 못했습니다. 음소거 스위치와 각 채널의 입력 레벨을 확인하세요. 필요하면 믹서나 사운드 설정을 사용하세요.",
         micManualRestoreChecked: "마이크를 확인했습니다",
         micMuteMenuBarToggle: "기능이 켜져 있을 때 메뉴 막대에 표시",
+        micHotkeyModeLabel: "단축키 동작",
+        micModeToggle: "전환",
+        micModePushToTalk: "눌러서 말하기",
+        micModePushToMute: "눌러서 음소거",
+        micHotkeyModeCaption: "눌러서 말하기는 단축키를 누르고 있는 동안에만 마이크를 켭니다. 눌러서 음소거는 단축키를 누르고 있는 동안에만 마이크를 음소거합니다. 단축키를 두 번 누르면 두 모드가 서로 바뀝니다. 이 모드에서는 통화 앱이 마이크 음소거를 해제할 수 없습니다.",
+        micSoundFeedbackToggle: "마이크가 켜지거나 꺼질 때 소리 재생",
         micMuteMenuBarCaption: "메뉴 막대의 빨간 마이크는 이 기능이 켜져 있음을 나타냅니다. 모든 앱의 오디오 수집이 중단되었음을 보장하지는 않습니다.",
 
         pastePlainName: "일반 텍스트로 붙여넣기",

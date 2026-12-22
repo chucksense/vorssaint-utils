@@ -388,6 +388,12 @@ struct Strings {
     let micManualRestore: String
     let micManualRestoreChecked: String
     let micMuteMenuBarToggle: String
+    let micHotkeyModeLabel: String
+    let micModeToggle: String
+    let micModePushToTalk: String
+    let micModePushToMute: String
+    let micHotkeyModeCaption: String
+    let micSoundFeedbackToggle: String
     let micMuteMenuBarCaption: String
     let pastePlainName: String
     let pastePlainCaption: String
@@ -1580,6 +1586,12 @@ extension Strings {
         micManualRestore: "Não foi possível confirmar todos os ajustes do microfone. Confira o botão de mudo e o nível de entrada de cada canal. Se precisar, use o mixer ou os ajustes de Som.",
         micManualRestoreChecked: "Já conferi o microfone",
         micMuteMenuBarToggle: "Mostrar na barra de menus enquanto ativo",
+        micHotkeyModeLabel: "Comportamento do atalho",
+        micModeToggle: "Alternar",
+        micModePushToTalk: "Pressionar para falar",
+        micModePushToMute: "Pressionar para silenciar",
+        micHotkeyModeCaption: "Pressionar para falar mantém o microfone silenciado até você segurar o atalho. Pressionar para silenciar o mantém ligado até você segurar o atalho. Pressione o atalho duas vezes para trocar entre os dois. Nesses modos, apps de chamada não podem reativar o microfone.",
+        micSoundFeedbackToggle: "Tocar um som quando o microfone ligar ou desligar",
         micMuteMenuBarCaption: "O microfone vermelho na barra de menus indica que o recurso está ativo. Isso não garante que todos os apps deixem de captar áudio.",
         pastePlainName: "Colar como texto puro",
         pastePlainCaption: "Cola o que foi copiado sem cores, fontes ou formatação. O conteúdo original continua no clipboard.",
@@ -2732,6 +2744,12 @@ extension Strings {
         micManualRestore: "Some microphone settings could not be verified. Check the mute switch and each channel’s input level. Use the mixer or Sound settings as needed.",
         micManualRestoreChecked: "I’ve checked the microphone",
         micMuteMenuBarToggle: "Show in the menu bar while Mic Mute is on",
+        micHotkeyModeLabel: "Shortcut behavior",
+        micModeToggle: "Toggle",
+        micModePushToTalk: "Push to talk",
+        micModePushToMute: "Push to mute",
+        micHotkeyModeCaption: "Push to talk keeps the microphone muted until you hold the shortcut. Push to mute keeps it on until you hold the shortcut. Double press the shortcut to switch between the two. In these modes, call apps can’t unmute the microphone.",
+        micSoundFeedbackToggle: "Play a sound when the microphone turns on or off",
         micMuteMenuBarCaption: "The red mic in the menu bar indicates that Mic Mute is on. It does not guarantee that all apps stop capturing audio.",
         pastePlainName: "Paste as plain text",
         pastePlainCaption: "Pastes what you copied without colors, fonts or formatting. The original stays on the clipboard.",

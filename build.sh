@@ -829,6 +829,8 @@ if [[ -d Resources/Images ]]; then
     mkdir -p "$STAGE/Contents/Resources/Images"
     cp Resources/Images/* "$STAGE/Contents/Resources/Images/"
 fi
+mkdir -p "$STAGE/Contents/Resources/Sounds"
+cp Resources/Sounds/*.wav "$STAGE/Contents/Resources/Sounds/"
 xattr -c -r "$STAGE" 2>/dev/null || true
 
 # Signing, in order of preference:
